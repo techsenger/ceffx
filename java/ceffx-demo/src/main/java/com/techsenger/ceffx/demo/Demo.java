@@ -34,6 +34,7 @@ import com.techsenger.ceffx.demo.tab.BrowserTabViewModel;
 import com.techsenger.ceffx.demo.tab.ChangeSource;
 import com.techsenger.ceffx.natives.NativeDeployer;
 import com.techsenger.ceffx.natives.NativeProps;
+import com.techsenger.shellfx.base.registrar.RegistrarManager;
 import com.techsenger.shellfx.core.DefaultShellContext;
 import com.techsenger.shellfx.core.DefaultShellParams;
 import com.techsenger.shellfx.core.DefaultShellView;
@@ -41,13 +42,13 @@ import com.techsenger.shellfx.core.DefaultShellViewModel;
 import com.techsenger.shellfx.core.ShellConfig;
 import com.techsenger.shellfx.core.ShellPort;
 import com.techsenger.shellfx.core.ShellView;
-import com.techsenger.shellfx.core.area.AreaParams;
 import com.techsenger.shellfx.core.config.ConfigData;
 import com.techsenger.shellfx.core.config.DefaultConfigManager;
 import com.techsenger.shellfx.core.settings.ShellSettings;
 import com.techsenger.shellfx.core.tab.TabContainerView;
 import com.techsenger.shellfx.core.window.AbstractWindowView;
 import com.techsenger.shellfx.core.window.WindowType;
+import com.techsenger.shellfx.devtools.registrars.DevtoolsBundleRegistrar;
 import com.techsenger.shellfx.dialogs.alert.AlertDialogButtons;
 import com.techsenger.shellfx.dialogs.alert.AlertDialogParams;
 import com.techsenger.shellfx.dialogs.alert.AlertDialogType;
@@ -57,17 +58,22 @@ import com.techsenger.shellfx.dialogs.progress.ProgressDialogConfig;
 import com.techsenger.shellfx.dialogs.progress.ProgressDialogParams;
 import com.techsenger.shellfx.dialogs.progress.ProgressDialogView;
 import com.techsenger.shellfx.dialogs.progress.ProgressDialogViewModel;
+import com.techsenger.shellfx.dialogs.registrars.DialogsBundleRegistrar;
 import com.techsenger.shellfx.icons.Fonts;
 import com.techsenger.shellfx.icons.IconStylesheetFactory;
+import com.techsenger.shellfx.layout.registrars.LayoutBundleRegistrar;
+import com.techsenger.shellfx.layout.tabhost.TabHostParams;
 import com.techsenger.shellfx.layout.tabhost.TabHostView;
 import com.techsenger.shellfx.layout.tabhost.TabHostViewModel;
 import com.techsenger.shellfx.material.icon.FontIconView;
 import com.techsenger.shellfx.material.icon.PlainFontIcon;
+import com.techsenger.shellfx.material.registrars.MaterialBundleRegistrar;
 import com.techsenger.shellfx.material.style.Density;
 import com.techsenger.shellfx.material.style.StyleClasses;
 import com.techsenger.shellfx.material.style.Stylesheet;
 import com.techsenger.shellfx.material.tabpane.SlantedTabPanePro;
 import com.techsenger.shellfx.material.theme.AtlantaFxTheme;
+import com.techsenger.shellfx.shared.registrars.SharedBundleRegistrar;
 import com.techsenger.tabpanepro.core.TabPanePro;
 import com.techsenger.tabpanepro.core.skin.TabPaneProSkin;
 import com.techsenger.tabpanepro.core.skin.TabPaneProSkin.TabHeaderArea;
@@ -75,6 +81,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -200,6 +207,13 @@ public class Demo extends Application {
     private ShellPort createShell(Stage stage) {
         var settings = createShellSettings();
         var context = new DefaultShellContext(settings, new DefaultConfigManager(new ConfigData()), getHostServices());
+        // the texts must be registered before any component that shows them is created
+        new RegistrarManager(List.of(
+                new SharedBundleRegistrar(context.getBundleRegistry()),
+                new LayoutBundleRegistrar(context.getBundleRegistry()),
+                new MaterialBundleRegistrar(context.getBundleRegistry()),
+                new DialogsBundleRegistrar(context.getBundleRegistry()),
+                new DevtoolsBundleRegistrar(context.getBundleRegistry()))).registerAll();
 
         // creating application stylesheets
         var defaultIconFont = Fonts.MATERIAL_DESIGN_ICONS;
@@ -232,11 +246,12 @@ public class Demo extends Application {
 
     private void createWorkspace() {
         var context = shell.getContext();
-        var params = new AreaParams(null);
+        var params = new TabHostParams(null, context.getBundleRegistry());
         var viewModel = new TabHostViewModel<>(params);
         var workspaceView = new TabHostView<>(viewModel, SlantedTabPanePro::new);
         workspaceView.initialize();
         workspaceView.getNode().getStyleClass().add(StyleClasses.SIZE_L);
+        workspaceView.getNode().getStyleClass().add("workspace");
         this.workspace = workspaceView;
         TabPanePro tabPane = workspaceView.getNode();
         tabPane.setTabMaxWidth(220);
@@ -263,7 +278,7 @@ public class Demo extends Application {
             if (completedOperations.size() < NativeDeployer.Operation.values().length) {
                 var pendingOperations = EnumSet.allOf(NativeDeployer.Operation.class);
                 pendingOperations.removeAll(completedOperations);
-                var dialogParams = new AlertDialogParams(WindowType.TOP_LEVEL, shell.getContext().getSettings(),
+                var dialogParams = new AlertDialogParams(shell.getContext(), WindowType.TOP_LEVEL,
                         AlertDialogType.CONFIRMATION);
                 var dialogViewModel = new AlertDialogViewModel<>(dialogParams);
                 var dialogView = new AlertDialogView<>(dialogViewModel, shell.getContext().getStylesheetRegistry());
@@ -287,8 +302,8 @@ public class Demo extends Application {
 
     private void deployNatives(Path nativesPath, Set<NativeDeployer.Operation> pendingOperations) {
         try {
-            var dialogParams = new ProgressDialogParams(new ProgressDialogConfig(), WindowType.TOP_LEVEL,
-                    shell.getContext().getSettings());
+            var dialogParams = new ProgressDialogParams(new ProgressDialogConfig(), shell.getContext(),
+                    WindowType.TOP_LEVEL);
             var dialogViewModel = new ProgressDialogViewModel<>(dialogParams);
             var dialogView = new ProgressDialogView<>(dialogViewModel, shell.getContext().getStylesheetRegistry());
             dialogView.initialize();

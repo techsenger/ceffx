@@ -88,8 +88,6 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
         return url;
     }
 
-    private final CefBrowserBase browser;
-
     private final ObjectProperty<Cursor> cursor = new SimpleObjectProperty<>();
 
     private final ObservableSource<Void> takeFocusSource = new SimpleObservableSource<>();
@@ -104,7 +102,6 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
 
     public BrowserTabViewModel(BrowserTabParams params) {
         super(params);
-        this.browser = params.getBrowser();
     }
 
     @Override
@@ -188,41 +185,46 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
         takeFocusSource.next(null);
     }
 
+    @Override
+    protected BrowserTabParams getParams() {
+        return (BrowserTabParams) super.getParams();
+    }
+
     protected void onAddressSubmitted() {
         if (this.address != null) {
             setIcon(null);
             setTitle(null);
             var address = normalizeAddress(this.address);
             setAddress(address);
-            CefApp.runLater(() -> this.browser.loadURL(address));
+            CefApp.runLater(() -> getBrowser().loadURL(address));
         }
     }
 
     protected void onBrowserDevTools() {
-        browser.openDevTools();
+        getBrowser().openDevTools();
     }
 
     protected void onPrint() {
-        CefApp.runLater(() -> browser.print());
+        CefApp.runLater(() -> getBrowser().print());
     }
 
     protected void onBack() {
-        CefApp.runLater(() -> this.browser.goBack());
+        CefApp.runLater(() -> getBrowser().goBack());
     }
 
     protected void onForward() {
-        CefApp.runLater(() -> this.browser.goForward());
+        CefApp.runLater(() -> getBrowser().goForward());
     }
 
     protected void onResetZoom() {
-        CefApp.runLater(() -> this.browser.setZoomLevel(0.0));
+        CefApp.runLater(() -> getBrowser().setZoomLevel(0.0));
     }
 
     protected void onDragAndDrop() {
         try {
             var url = loadHtmlAsDataUrl("draganddrop.html");
             setAddress(url);
-            CefApp.runLater(() -> browser.loadURL(url));
+            CefApp.runLater(() -> getBrowser().loadURL(url));
         } catch (Exception ex) {
             logger.error("{} Error reading test HTML file", getDescriptor().getLogPrefix(), ex);
         }
@@ -230,7 +232,7 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
 
     protected void onToggleTheme() {
         CefApp.runLater(() -> {
-            var devToolsClient = browser.getDevToolsClient();
+            var devToolsClient = getBrowser().getDevToolsClient();
             if (devToolsClient != null) {
                 this.darkTheme = !this.darkTheme;
                 String params = String.format("{ \"enabled\": %s }", darkTheme);
@@ -242,6 +244,7 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
     @Override
     protected void postInitialize() {
         super.postInitialize();
+        var browser = getBrowser();
         setTitle("New Tab");
         setIcon(new PlainFontIcon(984479));
         selectedProperty().addListener((ov, oldV, newV) -> CefApp.runLater(() -> {
@@ -253,7 +256,7 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
     @Override
     protected void postDeinitialize() {
         super.postDeinitialize();
-        CefApp.runLater(() -> browser.close(true));
+        CefApp.runLater(() -> getBrowser().close(true));
     }
 
     protected void setAddress(String url) {
@@ -277,6 +280,7 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
     }
 
     private void loadFavicon(FavIconType iconType, String iconUrl) {
+        var browser = getBrowser();
         var location = browser.getMainFrame().getURL();
         Thread.startVirtualThread(() -> {
             try {
@@ -302,5 +306,9 @@ public class BrowserTabViewModel<C extends TabComposer> extends AbstractTabViewM
                 logger.error("{} Error loading favicon", getDescriptor().getLogPrefix(),  ex);
             }
         });
+    }
+
+    private CefBrowserBase getBrowser() {
+        return getParams().getBrowser();
     }
 }

@@ -18,10 +18,12 @@ module com.techsenger.ceffx.demo {
     requires com.techsenger.patternfx.mvvm;
     requires com.techsenger.connectorfx;
     requires com.techsenger.tabpanepro.core;
+    requires com.techsenger.shellfx.base;
     requires com.techsenger.shellfx.core;
     requires com.techsenger.shellfx.icons;
     requires com.techsenger.shellfx.material;
     requires com.techsenger.shellfx.layout;
+    requires com.techsenger.shellfx.shared;
     requires com.techsenger.shellfx.dialogs;
     requires com.techsenger.shellfx.devtools;
     requires com.techsenger.ceffx.natives;

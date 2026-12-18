@@ -7,22 +7,12 @@
 /*
     Author     : Pavel Castornii
 */
-.tab-pane.workspace > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label .icon-view-box,
-.tab-pane.workspace > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label .icon-view-box:empty {
-    -fx-max-width: 16px;
-    -fx-max-height: 16px;
-    -fx-pref-width: 16px;
-    -fx-pref-height: 16px;
-    -fx-min-width: 16px;
-    -fx-min-height: 16px;
+
+.density-s .tab-pane-pro.slanted.size-l.workspace > .tab-header-area > .headers-region > .tab .font-icon-view {
+    -sfx-icon-size: 18px;
 }
 
-.tab-pane.workspace > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label .icon-view-box > .image-icon-view {
-    -fx-fit-width: 16;
-    -fx-fit-height: 16;
-    -fx-preserve-ratio: true;
-}
-
-.tab-pane.workspace > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label .icon-view-box > .font-icon-view {
-    -sfx-icon-size: 16px;
+.density-s .tab-pane-pro.slanted.size-l.workspace > .tab-header-area > .headers-region > .tab .image-icon-view {
+    -fx-fit-width: 18px;
+    -fx-fit-height: 18px;
 }

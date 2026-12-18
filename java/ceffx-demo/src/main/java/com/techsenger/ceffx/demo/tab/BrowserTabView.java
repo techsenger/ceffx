@@ -51,8 +51,8 @@ public class BrowserTabView<VM extends BrowserTabViewModel<?>> extends AbstractT
             var connector = new LocalConnector(getShell().getWindow(), null);
             var devToolsConfig = context.getConfigManager().getOrCreateConfig(DevToolsTabDockConfig.class,
                     DevToolsTabDockConfig::new);
-            var devToolsParams = new DevToolsTabDockParams(devToolsConfig, DevToolsHostType.OTHER,
-                    context.getSettings(), connector, getShell().getWindow().hashCode());
+            var devToolsParams = new DevToolsTabDockParams(devToolsConfig, context, DevToolsHostType.OTHER,
+                    connector, getShell().getWindow().hashCode());
             var devToolsViewModel = new DevToolsTabDockViewModel<>(devToolsParams);
             devTools = new DevToolsTabDockView<>(devToolsViewModel, getShell(), getShell()) {
 
