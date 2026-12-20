@@ -223,6 +223,13 @@ void Context::OnContextInitialized() {
   temp_window_.reset(new TempWindow());
 }
 
+#if defined(OS_MACOSX)
+void Context::DestroyTempWindowOnMainThread() {
+  REQUIRE_UI_THREAD();
+  temp_window_.reset();
+}
+#endif
+
 void Context::DoMessageLoopWork() {
   DCHECK(thread_checker_.CalledOnValidThread());
 

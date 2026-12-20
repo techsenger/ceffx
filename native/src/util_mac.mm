@@ -18,6 +18,7 @@
 
 #include "client_app.h"
 #include "client_handler.h"
+#include "context.h"
 #include "critical_wait.h"
 #include "jni_util.h"
 #include "render_handler.h"
@@ -225,10 +226,18 @@ bool g_handling_send_event = false;
   for (int i = 0; i < 10; ++i)
     CefDoMessageLoopWork();
 
+  if (g_mouse_monitor_) {
+    [NSEvent removeMonitor:g_mouse_monitor_];
+    g_mouse_monitor_ = nil;
+  }
+
+  // Context is destroyed on the CEF executor. Close its NSWindow here
+  // while still on the AppKit main thread, after the last pump iteration.
+  if (auto* context = Context::GetInstance())
+    context->DestroyTempWindowOnMainThread();
+
   CefShutdown();
   g_client_app_ = nullptr;
-
-  [NSEvent removeMonitor:g_mouse_monitor_];
 }
 
 + (void)doMessageLoopWork {
