@@ -963,10 +963,64 @@ int JavaFXKeyCodeToMacKeyCode(int javafx_key_code) {
     case 0x10: return kVK_Shift;
     case 0x11: return kVK_Control;
     case 0x12: return kVK_Option;
+    case 0xFF7E: return kVK_RightOption;
     case 0x9D: return kVK_Command;
     case 0x300: return kVK_Command;
     default: return -1;
   }
+}
+
+// JavaFX supplies getCharacter() only for KEY_TYPED. On macOS, CEF treats
+// two zero character fields as a modifier change, even for a key release.
+char16_t GetMacPhysicalKeyCharacter(JNIEnv* env,
+                                   jclass event_class,
+                                   jobject key_event,
+                                   int javafx_key_code) {
+  // AppKit function-key characters are in the Unicode private use area.
+  if (javafx_key_code >= 0x70 && javafx_key_code <= 0x7B)
+    return 0xF704 + javafx_key_code - 0x70;  // F1 through F12
+
+  switch (javafx_key_code) {
+    case 0x10:  // Shift
+    case 0x11:  // Control
+    case 0x12:  // Option
+    case 0xFF7E:  // Right Option
+    case 0x9D:  // Meta
+    case 0x300:  // Command
+      return 0;
+    case 0x08: return 0x7F;    // Backspace
+    case 0x0A: return '\r';
+    case 0x21: return 0xF72C;  // Page Up
+    case 0x22: return 0xF72D;  // Page Down
+    case 0x23: return 0xF72B;  // End
+    case 0x24: return 0xF729;  // Home
+    case 0x25: return 0xF702;  // Left
+    case 0x26: return 0xF700;  // Up
+    case 0x27: return 0xF703;  // Right
+    case 0x28: return 0xF701;  // Down
+    case 0x7F: return 0xF728;  // Forward Delete
+  }
+
+  // Prefer layout-specific text. Releases synthesized on focus loss can
+  // have empty text, so fall back to the mapped JavaFX key code.
+  jmethodID get_text =
+      env->GetMethodID(event_class, "getText", "()Ljava/lang/String;");
+  auto text = static_cast<jstring>(env->CallObjectMethod(key_event, get_text));
+  if (text) {
+    jchar character = 0;
+    if (env->GetStringLength(text) == 1)
+      env->GetStringRegion(text, 0, 1, &character);
+    env->DeleteLocalRef(text);
+    if (character)
+      return character;
+  }
+  if (javafx_key_code >= 'A' && javafx_key_code <= 'Z')
+    return 'a' + javafx_key_code - 'A';
+  if (javafx_key_code == 0xC0)
+    return '`';
+  if (javafx_key_code == 0xDE)
+    return '\'';
+  return javafx_key_code;
 }
 
 char GetMacShiftCharacter(int mac_key_code) {
@@ -2006,11 +2060,15 @@ Java_com_techsenger_ceffx_core_browser_CefBrowser_1N_N_1SendKeyEvent(
 #elif defined(OS_MACOSX)
   // Map JavaFX KeyCode to Mac key code
   cef_event.native_key_code = JavaFXKeyCodeToMacKeyCode(javafx_key_code);
+  if (cef_event_type != KEYEVENT_CHAR && !key_char &&
+      cef_event.native_key_code >= 0) {
+    key_char = GetMacPhysicalKeyCharacter(env, cls, key_event, javafx_key_code);
+  }
   cef_event.unmodified_character = key_char;
   cef_event.character = key_char;
 
-  // Handle shift key character transformations
-  if (cef_event.modifiers & EVENTFLAG_SHIFT_DOWN) {
+  // KEY_TYPED already contains the character composed by the platform.
+  if (cef_event_type != KEYEVENT_CHAR && is_shift_down) {
     if (key_char >= '0' && key_char <= '9') {
       cef_event.character = kShiftCharsForNumberKeys[key_char - '0'];
     } else if (key_char >= 'a' && key_char <= 'z') {
@@ -2020,8 +2078,8 @@ Java_com_techsenger_ceffx_core_browser_CefBrowser_1N_N_1SendKeyEvent(
     }
   }
 
-  // Handle control characters
-  if (cef_event.modifiers & EVENTFLAG_CONTROL_DOWN) {
+  // Convert physical control combinations without rewriting committed text.
+  if (cef_event_type != KEYEVENT_CHAR && is_ctrl_down) {
     if (key_char >= 'A' && key_char <= 'Z')
       cef_event.character = 1 + key_char - 'A';
     else if (key_char >= 'a' && key_char <= 'z')
